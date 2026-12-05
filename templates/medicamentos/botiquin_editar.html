@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar Botiquín - MediFam{% endblock %}
+
+{% block content %}
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+    <div class="d-flex justify-content-between align-items-center pb-3 border-bottom mb-3">
+      <div>
+        <h1 class="h5 fw-bold text-dark m-0">✏️ Editar Ítem del Botiquín</h1>
+        <small class="text-secondary">{{ hogar.nombre_hogar|default:"Hogar Familiar" }}</small>
+      </div>
+      <a href="/medicamentos/botiquin/{% if perfil %}?perfil={{ perfil.pk }}{% endif %}"
+         class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold text-decoration-none">
+        ← Volver
+      </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if perfil %}
+        <input type="hidden" name="perfil" value="{{ perfil.pk }}">
+      {% endif %}
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold mb-1">Nombre del remedio o insumo</label>
+        <input type="text" name="nombre_comercial" class="form-control form-control-sm rounded-3"
+               value="{{ medicamento.nombre_comercial|default:'' }}" required>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold mb-1">Principio activo / Detalle</label>
+        <input type="text" name="principio_activo" class="form-control form-control-sm rounded-3"
+               value="{{ medicamento.principio_activo|default:'' }}">
+      </div>
+
+      <div class="row g-2 mb-2">
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Tipo control</label>
+          <select name="tipo_control" class="form-select form-select-sm rounded-3">
+            <option value="UNIDADES" {% if stock and stock.tipo_control == 'UNIDADES' %}selected{% endif %}>Por unidades</option>
+            <option value="FECHA_RETIRO" {% if stock and stock.tipo_control == 'FECHA_RETIRO' %}selected{% endif %}>Retiro CESFAM</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Stock actual</label>
+          <input type="number" name="cantidad_actual" min="0" class="form-control form-control-sm rounded-3"
+                 value="{{ stock.cantidad_actual|default:0 }}">
+        </div>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Alerta bajo</label>
+          <input type="number" name="umbral_minimo" min="0" class="form-control form-control-sm rounded-3"
+                 value="{{ stock.umbral_minimo|default:5 }}">
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Próx. retiro</label>
+          <input type="date" name="proxima_fecha_retiro" class="form-control form-control-sm rounded-3"
+                 value="{{ stock.proxima_fecha_retiro|date:'Y-m-d'|default:'' }}">
+        </div>
+      </div>
+
+      <hr class="my-2">
+
+      <!-- Selección múltiple de momentos del día -->
+      <div class="mb-3">
+        <label class="form-label small fw-bold text-primary d-block mb-1">
+          ⏰ Momentos del día (marca 1 o los 4)
+        </label>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <div class="form-check bg-light border rounded-3 px-3 py-2 m-0">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="momentos" value="DESAYUNO" id="edit_m_desayuno"
+                     {% if 'DESAYUNO' in momentos_activos or momento_actual == 'DESAYUNO' %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="edit_m_desayuno">🌅 Desayuno</label>
+            </div>
+          </div>
+
+          <div class="col-6">
+            <div class="form-check bg-light border rounded-3 px-3 py-2 m-0">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="momentos" value="ALMUERZO" id="edit_m_almuerzo"
+                     {% if 'ALMUERZO' in momentos_activos or momento_actual == 'ALMUERZO' %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="edit_m_almuerzo">☀️ Almuerzo</label>
+            </div>
+          </div>
+
+          <div class="col-6">
+            <div class="form-check bg-light border rounded-3 px-3 py-2 m-0">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="momentos" value="ONCE" id="edit_m_once"
+                     {% if 'ONCE' in momentos_activos or momento_actual == 'ONCE' %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="edit_m_once">☕ Once</label>
+            </div>
+          </div>
+
+          <div class="col-6">
+            <div class="form-check bg-light border rounded-3 px-3 py-2 m-0">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="momentos" value="NOCHE" id="edit_m_noche"
+                     {% if 'NOCHE' in momentos_activos or momento_actual == 'NOCHE' %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="edit_m_noche">🌙 Noche</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label small text-secondary m-0">Hora base:</label>
+          <input type="time" name="hora_toma" class="form-control form-control-sm rounded-3" style="max-width: 130px;"
+                 value="{{ hora_toma_actual|default:'09:00' }}">
+        </div>
+        <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">
+          Si dejas todo desmarcado, se quitarán las tomas pendientes de hoy para este medicamento.
+        </small>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold text-primary d-block">📷 Foto de la pastilla o caja</label>
+        {% if medicamento.foto %}
+          <div class="mb-2 d-flex align-items-center gap-2">
+            <img src="{{ medicamento.foto.url }}"
+                 alt="{{ medicamento.nombre_comercial }}"
+                 class="rounded-3 border"
+                 style="width: 56px; height: 56px; object-fit: cover;">
+            <small class="text-muted">Foto actual. Sube una nueva para reemplazarla.</small>
+          </div>
+        {% endif %}
+        <input type="file" name="foto" accept="image/*" class="form-control form-control-sm rounded-3">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill fw-bold py-2">
+        Guardar cambios
+      </button>
+    </form>
+  </div>
+{% endblock %}

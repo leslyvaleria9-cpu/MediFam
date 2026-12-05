@@ -1,0 +1,699 @@
+{% extends 'base.html' %}
+
+{% block title %}MediFam - Gestión Clínica Familiar{% endblock %}
+
+{% block extra_css %}
+  <style>
+    /* Botón Senior-Friendly de más de 56dp de alto */
+    .btn-senior { min-height: 58px; font-size: 1.15rem; font-weight: 700; }
+    .cursor-pointer { cursor: pointer; }
+    .row-cols-7 {
+      display: grid !important;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .row-cols-7 > .col {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  {% csrf_token %}
+
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+    <!-- CABECERA SUPERIOR + LOGIN / LOGOUT -->
+    <div class="d-flex justify-content-between align-items-start pb-3 border-bottom gap-2">
+      <div>
+        <h1 class="h5 fw-bold text-dark m-0">MediFam</h1>
+        <small class="text-primary fw-semibold" style="font-size: 0.72rem;">SALUD FAMILIAR CONECTADA</small>
+      </div>
+
+      <div class="d-flex flex-column align-items-end gap-2">
+        <span id="indicador-red" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 fw-bold" style="font-size: 0.72rem;">
+          ● En línea
+        </span>
+
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.72rem;">
+              Salir ({{ user.username }})
+            </button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1 fw-semibold text-decoration-none" style="font-size: 0.72rem;">
+            Ingresar
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- TARJETA FAMILIAR DINÁMICA + BOTÓN HOGAR ÚNICO -->
+    <div class="card bg-primary-subtle border-0 rounded-4 p-3 mt-3">
+      <div class="d-flex align-items-center justify-content-between gap-2">
+
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-circle overflow-hidden border border-2 border-primary shadow-sm flex-shrink-0" style="width: 58px; height: 58px;">
+            {% if perfil and perfil.foto_perfil %}
+              <img src="{{ perfil.foto_perfil.url }}" alt="{{ perfil.nombre_completo }}" class="w-100 h-100" style="object-fit: cover;">
+            {% else %}
+              <div class="w-100 h-100 bg-primary text-white fw-bold d-flex align-items-center justify-content-center fs-4">
+                {{ perfil.nombre_completo|slice:":1"|default:"P" }}
+              </div>
+            {% endif %}
+          </div>
+
+          <div>
+            <small class="text-uppercase fw-bold text-primary d-block" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+              🏠 {{ perfil.hogar.nombre_hogar|default:"Hogar Familiar" }}
+            </small>
+            <h6 class="fw-bold text-dark m-0 fs-6">
+              {{ perfil.nombre_completo|default:"Paciente Activo" }}
+            </h6>
+            <small class="text-secondary" style="font-size: 0.75rem;">
+              Sesión:
+              {% if user.is_authenticated %}
+                <strong>{{ user.username }}</strong>
+              {% else %}
+                <strong>Modo Demo</strong>
+              {% endif %}
+            </small>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <a href="/hogar/" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold shadow-sm d-flex align-items-center gap-1 text-decoration-none">
+            <span>🏠</span>
+            <span>Hogar</span>
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 1. BARRA DE MOMENTOS DEL DÍA (HU-01 SENIOR-FRIENDLY) -->
+    <div class="mt-4 mb-3">
+      <small class="text-uppercase fw-bold text-secondary d-block mb-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+        Momentos de Hoy{% if hoy %} ({{ hoy|date:"d M" }}){% endif %}
+      </small>
+      <div class="d-flex justify-content-between gap-1">
+        <a href="?momento=DESAYUNO" class="badge text-decoration-none {% if momento_actual == 'DESAYUNO' %}bg-primary text-white shadow-sm fw-bold{% else %}bg-light text-secondary border{% endif %} rounded-pill py-2 px-2 flex-grow-1 text-center" style="font-size: 0.72rem;">
+          🌅 Desayuno
+        </a>
+        <a href="?momento=ALMUERZO" class="badge text-decoration-none {% if momento_actual == 'ALMUERZO' %}bg-primary text-white shadow-sm fw-bold{% else %}bg-light text-secondary border{% endif %} rounded-pill py-2 px-2 flex-grow-1 text-center" style="font-size: 0.72rem;">
+          ☀️ Almuerzo
+        </a>
+        <a href="?momento=ONCE" class="badge text-decoration-none {% if momento_actual == 'ONCE' %}bg-primary text-white shadow-sm fw-bold{% else %}bg-light text-secondary border{% endif %} rounded-pill py-2 px-2 flex-grow-1 text-center" style="font-size: 0.72rem;">
+          ☕ Once
+        </a>
+        <a href="?momento=NOCHE" class="badge text-decoration-none {% if momento_actual == 'NOCHE' %}bg-primary text-white shadow-sm fw-bold{% else %}bg-light text-secondary border{% endif %} rounded-pill py-2 px-2 flex-grow-1 text-center" style="font-size: 0.72rem;">
+          🌙 Noche
+        </a>
+      </div>
+    </div>
+
+    <!-- 2. CABECERA DE LA PRÓXIMA DOSIS -->
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+      <div>
+        <small class="text-uppercase fw-bold text-secondary" style="font-size: 0.75rem;">Próxima Dosis</small>
+        <div class="fw-bold text-dark" style="font-size: 0.85rem;">
+          {% if toma %}
+            {{ toma.get_momento_display|default:"Horario Programado" }}
+          {% else %}
+            Sin dosis asignadas
+          {% endif %}
+        </div>
+      </div>
+
+      {% if toma %}
+        {% if toma.estado == 'CONFIRMADA' %}
+          <span id="badge-estado" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fw-bold">
+            Confirmada ✓
+          </span>
+        {% else %}
+          <span id="badge-estado" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1 fw-bold">
+            Pendiente
+          </span>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <!-- TARJETA DEL MEDICAMENTO BLINDADA CONTRA NULOS -->
+    {% if toma and medicamento %}
+      <div class="card border border-secondary-subtle rounded-4 p-3 shadow-sm bg-white">
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-3 overflow-hidden border border-secondary-subtle shadow-sm flex-shrink-0 bg-white" style="width: 60px; height: 60px;">
+            {% if medicamento.foto %}
+              <img src="{{ medicamento.foto.url }}" alt="{{ medicamento.nombre_comercial|capfirst }}" class="w-100 h-100 p-1" style="object-fit: contain;">
+            {% else %}
+              <div class="w-100 h-100 d-flex align-items-center justify-content-center fs-3">💊</div>
+            {% endif %}
+          </div>
+
+          <div class="flex-grow-1">
+            <h5 class="fw-bold text-dark m-0">
+              {{ medicamento.nombre_comercial|default:medicamento.principio_activo|default:"Medicamento"|capfirst }}
+            </h5>
+            <small class="text-primary fw-semibold d-block">
+              Principio: {{ medicamento.principio_activo|default:"No especificado"|capfirst }}
+            </small>
+            {% if toma.dosis_aplicada %}
+              <small class="text-secondary d-block" style="font-size: 0.78rem;">
+                Dosis: <strong>{{ toma.dosis_aplicada }}</strong>
+              </small>
+            {% endif %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <span class="badge bg-light text-dark border">
+                {{ toma.hora_programada|date:"H:i"|default:"08:30" }} hrs
+              </span>
+
+              {% if medicamento.stock and medicamento.stock.tipo_control == 'FECHA_RETIRO' %}
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                  💉 Retiro CESFAM: {{ medicamento.stock.proxima_fecha_retiro|date:"d M"|default:"Por programar" }}
+                </span>
+              {% else %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                  Stock: <span id="stock-val">{{ stock_actual|default:"0" }}</span> dosis
+                </span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if toma.estado == 'CONFIRMADA' %}
+          <button id="btn-confirmar" class="btn btn-secondary btn-senior rounded-3 w-100 mt-3 d-flex align-items-center justify-content-center gap-2 shadow-sm" disabled>
+            <span>✓ Tomado a las {{ toma.hora_real_confirmacion|date:"H:i"|default:"hoy" }}</span>
+          </button>
+        {% else %}
+          <button id="btn-confirmar"
+                  data-toma-id="{{ toma.id }}"
+                  onclick="confirmarToma()"
+                  class="btn btn-primary btn-senior rounded-3 w-100 mt-3 d-flex align-items-center justify-content-center gap-2 shadow-sm">
+            <span>✓ Confirmar Medicamento</span>
+          </button>
+        {% endif %}
+      </div>
+    {% else %}
+      <!-- ESTADO VACÍO: Para cuentas recién creadas o perfiles sin tomas -->
+      <div class="card border border-secondary-subtle rounded-4 p-4 shadow-sm bg-white text-center">
+        <div class="fs-2 mb-2">✨</div>
+        <h6 class="fw-bold text-dark mb-1">Sin tomas programadas aún</h6>
+        <p class="text-secondary small mb-3">
+          Este perfil todavía no tiene medicamentos o tomas registradas hoy.
+        </p>
+        <a href="{% url 'botiquin-lista' %}{% if perfil %}?perfil={{ perfil.pk }}{% endif %}" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold mx-auto">
+          💊 Ir a Botiquín para agregar tu medicamento
+        </a>
+      </div>
+    {% endif %}
+
+    <!-- OTRAS DOSIS DEL MISMO MOMENTO (cuando hay más de 1 en el horario actual) -->
+    {% if tomas_momento and tomas_momento|length > 1 %}
+      <div class="card border border-light-subtle rounded-4 p-3 mt-3 bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <small class="text-uppercase fw-bold text-secondary" style="font-size: 0.7rem;">
+            Dosis de este momento ({{ tomas_momento|length }})
+          </small>
+          <span class="badge bg-white text-secondary border rounded-pill px-2 py-1" style="font-size: 0.68rem;">
+            {{ toma.get_momento_display|default:momento_actual }}
+          </span>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+          {% for item in tomas_momento %}
+            <div class="p-2 rounded-3 border d-flex justify-content-between align-items-center gap-2 {% if toma and item.id == toma.id %}bg-white border-primary shadow-sm{% else %}bg-white{% endif %}">
+              <div class="min-w-0">
+                <div class="fw-bold text-dark small text-truncate">
+                  {{ item.medicamento.nombre_comercial|default:item.medicamento.principio_activo|default:"Medicamento"|capfirst }}
+                </div>
+                <small class="text-muted d-block" style="font-size: 0.72rem;">
+                  {{ item.hora_programada|date:"H:i"|default:"09:00" }} hrs{% if item.dosis_indicada %} • {{ item.dosis_indicada }}{% endif %}
+                </small>
+              </div>
+
+              {% if item.estado == 'CONFIRMADA' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 flex-shrink-0" style="font-size: 0.7rem;">
+                  Confirmada ✓
+                </span>
+              {% else %}
+                <a href="?momento={{ momento_actual }}&toma={{ item.id }}{% if perfil %}&perfil={{ perfil.pk }}{% endif %}"
+                   class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1 fw-bold text-decoration-none flex-shrink-0"
+                   style="font-size: 0.7rem;">
+                  {% if toma and item.id == toma.id %}Activa{% else %}Confirmar{% endif %}
+                </a>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- CALENDARIO SEMANAL DINÁMICO + DESPLEGABLE MENSUAL + CARD PRÓXIMO CONTROL (HU-05) -->
+    <div class="card border-0 rounded-4 shadow-sm p-3 mt-4 mb-3 bg-white">
+      <div class="d-flex justify-content-between align-items-center mb-2 cursor-pointer"
+           onclick="toggleCalendarioMes()"
+           role="button"
+           title="Toca para ver o esconder todo el mes">
+        <small class="text-uppercase fw-bold text-secondary d-flex align-items-center gap-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+          <span>📅 Calendario ({% if hoy %}{{ hoy|date:"F Y" }}{% else %}{% now "F Y" %}{% endif %})</span>
+          <span id="icono-toggle-mes" class="text-primary">▾</span>
+        </small>
+        {% if proxima_cita %}
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-bold" style="font-size: 0.7rem;">
+            Control: {{ proxima_cita.fecha_hora|date:"d M" }}
+          </span>
+        {% else %}
+          <span class="badge bg-light text-secondary border rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.7rem;">
+            Sin control próximo
+          </span>
+        {% endif %}
+      </div>
+
+      <!-- Tira dinámica de 7 días de la semana actual -->
+      <div id="calendario-semana-dinamico"
+           data-hoy="{% if hoy %}{{ hoy|date:'Y-m-d' }}{% else %}{% now 'Y-m-d' %}{% endif %}"
+           data-cita="{% if proxima_cita %}{{ proxima_cita.fecha_hora|date:'Y-m-d' }}{% endif %}"
+           class="d-flex justify-content-between gap-1 mb-3 text-center"></div>
+
+      <!-- DESPLEGABLE DEL MES COMPLETO -->
+      <div id="panel-calendario-mes"
+           data-eventos='{{ eventos_mes|default:"[]"|safe }}'
+           class="d-none border-top pt-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <small class="fw-bold text-dark" style="font-size: 0.78rem;">
+            Vista del mes completo
+          </small>
+          <div class="d-flex gap-2" style="font-size: 0.65rem;">
+            <span class="text-primary fw-semibold">● Cita</span>
+            <span class="text-warning-emphasis fw-semibold">● Examen</span>
+            <span class="text-info-emphasis fw-semibold">● Retiro</span>
+          </div>
+        </div>
+
+        <div class="row row-cols-7 g-1 text-center mb-1" style="font-size: 0.65rem; font-weight: 700; color: #64748b;">
+          <div class="col">L</div>
+          <div class="col">M</div>
+          <div class="col">M</div>
+          <div class="col">J</div>
+          <div class="col">V</div>
+          <div class="col">S</div>
+          <div class="col">D</div>
+        </div>
+
+        <div id="grilla-mes-completa" class="row row-cols-7 g-1 text-center mb-2"></div>
+
+        <div id="detalle-eventos-mes" class="d-flex flex-column gap-1"></div>
+      </div>
+
+      <!-- Card de Próximo Control -->
+      {% if proxima_cita %}
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="d-flex align-items-start gap-2 mb-1">
+            <span class="fs-5">🩺</span>
+            <div>
+              <h6 class="fw-bold text-dark m-0" style="font-size: 0.9rem;">
+                {{ proxima_cita.get_tipo_display }}
+              </h6>
+              <small class="text-muted d-block" style="font-size: 0.75rem;">
+                {{ proxima_cita.especialidad_o_centro }}
+              </small>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 mt-1 d-inline-block fw-bold" style="font-size: 0.72rem;">
+                📅 {{ proxima_cita.fecha_hora|date:"d \d\e F Y - H:i" }} hrs
+              </span>
+            </div>
+          </div>
+
+          {% if proxima_cita.preparacion_previa %}
+            <div class="alert alert-warning py-2 px-3 rounded-3 mt-2 mb-0 d-flex align-items-center gap-2 border-0">
+              <span>⚠️</span>
+              <small class="fw-bold text-dark" style="font-size: 0.75rem;">
+                {{ proxima_cita.preparacion_previa }}
+              </small>
+            </div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="p-3 bg-light rounded-3 border border-dashed text-center">
+          <div class="fw-bold text-secondary small mb-1">🩺 Próximo Control</div>
+          <small class="text-muted d-block" style="font-size: 0.75rem;">
+            No hay controles médicos programados para este perfil.
+          </small>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- BANNER DE ALERTA DE STOCK CRÍTICO (HU-02) -->
+    <div id="contenedor-alerta-stock" class="{% if not alerta_stock and not alerta_stock_bajo %}d-none{% endif %} mt-3">
+      <div class="card border-0 bg-warning-subtle text-warning-emphasis rounded-4 p-3 shadow-sm border-start border-4 border-warning">
+        <div class="d-flex align-items-start gap-2">
+          <span class="fs-4">⚠️</span>
+          <div class="flex-grow-1">
+            <h6 class="fw-bold m-0 text-dark">Stock Bajo en Medicamento</h6>
+            <p class="small m-0 text-secondary">
+              Quedan <strong id="stock-alerta-num">{{ stock_actual|default:"0" }}</strong> dosis (<strong id="dias-alerta-num">{{ dias_restantes|default:"0" }}</strong> días restantes). Coordina reposición en el CESFAM.
+            </p>
+            <a id="btn-whatsapp-cesfam"
+               href="https://wa.me/?text=Hola%20{{ perfil.hogar.nombre_hogar|default:'equipo'|urlencode }},%20queda%20poco%20stock%20de%20{{ medicamento.nombre_comercial|default:'el medicamento'|urlencode }}.%20%C2%BFPodemos%20coordinar%20el%20retiro%20en%20el%20CESFAM?"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-warning btn-sm rounded-pill fw-bold mt-2 shadow-sm d-inline-flex align-items-center gap-1 text-dark text-decoration-none">
+              <span>💬</span>
+              <span>Avisar al Hogar (WhatsApp)</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOS DISCRETO Y SENIOR-FRIENDLY (HU-07) -->
+    <div class="mt-3 d-flex align-items-center justify-content-between px-3 py-2 rounded-4 bg-light border">
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-danger fw-bold" style="font-size: 0.95rem;">🚨</span>
+        <span class="text-secondary fw-semibold" style="font-size: 0.78rem;">¿Urgencia médica o apoyo?</span>
+      </div>
+      <button type="button"
+              class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 fw-bold"
+              style="font-size: 0.75rem;"
+              data-bs-toggle="modal"
+              data-bs-target="#modalSOS">
+        SOS
+      </button>
+    </div>
+
+    <!-- MODAL DE EMERGENCIA (SIN NÚMEROS NI NOMBRES FIJOS) -->
+    <div class="modal fade" id="modalSOS" tabindex="-1" aria-labelledby="modalSOSLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 p-3 shadow">
+          <div class="modal-header border-0 pb-1">
+            <h6 class="modal-title fw-bold text-danger d-flex align-items-center gap-2" id="modalSOSLabel">
+              <span>🚨</span> <span>Asistencia de Emergencia</span>
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body text-center py-2">
+            <p class="text-muted small mb-3">
+              {{ perfil.hogar.nombre_hogar|default:"Hogar Familiar" }} · {{ perfil.nombre_completo|default:"Paciente" }}
+            </p>
+            <div class="d-grid gap-2">
+              <a href="tel:131" class="btn btn-danger rounded-3 fw-bold py-2 d-flex align-items-center justify-content-center gap-2">
+                <span>🚑</span> <span>Llamar SAMU Ambulancia (131)</span>
+              </a>
+              <a href="https://wa.me/?text=Alerta%20SOS%20MediFam%20({{ perfil.hogar.nombre_hogar|default:'Hogar'|urlencode }}):%20se%20requiere%20apoyo%20urgente%20para%20{{ perfil.nombre_completo|default:'el paciente'|urlencode }}."
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 class="btn btn-success rounded-3 fw-bold py-2 d-flex align-items-center justify-content-center gap-2">
+                <span>💬</span> <span>Enviar Alerta por WhatsApp</span>
+              </a>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-1 justify-content-center">
+            <button type="button" class="btn btn-light text-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST -->
+    <div id="toast" class="alert mt-3 text-center fw-bold d-none py-2" role="alert"></div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+    function obtenerEventosMes() {
+      const panel = document.getElementById('panel-calendario-mes');
+      if (!panel || !panel.dataset.eventos) return [];
+      try {
+        const parsed = JSON.parse(panel.dataset.eventos);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    const EVENTOS_MES = obtenerEventosMes();
+    let mesRenderizado = false;
+
+    function toggleCalendarioMes() {
+      const panel = document.getElementById('panel-calendario-mes');
+      const icono = document.getElementById('icono-toggle-mes');
+      if (!panel) return;
+
+      const vaAAbrir = panel.classList.contains('d-none');
+      panel.classList.toggle('d-none');
+      if (icono) {
+        icono.textContent = vaAAbrir ? '▴' : '▾';
+      }
+      if (vaAAbrir && !mesRenderizado) {
+        renderizarMesCompleto();
+        mesRenderizado = true;
+      }
+    }
+
+    function renderizarMesCompleto() {
+      const grilla = document.getElementById('grilla-mes-completa');
+      const detalle = document.getElementById('detalle-eventos-mes');
+      const sem = document.getElementById('calendario-semana-dinamico');
+      if (!grilla || !detalle) return;
+
+      const hoyStr = (sem && sem.dataset.hoy) ? sem.dataset.hoy : new Date().toISOString().slice(0, 10);
+      const base = new Date(hoyStr + 'T12:00:00');
+      const anio = base.getFullYear();
+      const mes = base.getMonth();
+
+      const primerDia = new Date(anio, mes, 1);
+      const ultimoDia = new Date(anio, mes + 1, 0);
+      const totalDias = ultimoDia.getDate();
+
+      const startOffset = primerDia.getDay() === 0 ? 6 : primerDia.getDay() - 1;
+
+      const mapaEventos = {};
+      (EVENTOS_MES || []).forEach(ev => {
+        if (!mapaEventos[ev.fecha]) mapaEventos[ev.fecha] = [];
+        mapaEventos[ev.fecha].push(ev);
+      });
+
+      let celdasHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        celdasHtml += `<div class="col"><div class="py-1"></div></div>`;
+      }
+
+      for (let d = 1; d <= totalDias; d++) {
+        const mesStr = String(mes + 1).padStart(2, '0');
+        const diaStr = String(d).padStart(2, '0');
+        const iso = `${anio}-${mesStr}-${diaStr}`;
+        const esHoy = iso === hoyStr;
+        const evs = mapaEventos[iso] || [];
+
+        let bgClase = 'bg-light text-dark border';
+        if (esHoy) {
+          bgClase = 'bg-primary text-white border-primary fw-bold';
+        } else if (evs.length > 0) {
+          const cat = evs[0].categoria;
+          if (cat === 'RETIRO') {
+            bgClase = 'bg-info-subtle text-dark border-info fw-bold';
+          } else if (cat === 'EXAMEN') {
+            bgClase = 'bg-warning-subtle text-dark border-warning fw-bold';
+          } else {
+            bgClase = 'bg-primary-subtle text-primary border-primary fw-bold';
+          }
+        }
+
+        const punto = evs.length > 0
+          ? `<span class="d-block mx-auto rounded-circle ${esHoy ? 'bg-white' : 'bg-primary'}" style="width:4px;height:4px;"></span>`
+          : `<span class="d-block" style="height:4px;"></span>`;
+
+        celdasHtml += `
+          <div class="col">
+            <div class="py-1 rounded-2 ${bgClase}" style="font-size: 0.72rem; line-height: 1.15;">
+              <span>${d}</span>
+              ${punto}
+            </div>
+          </div>
+        `;
+      }
+
+      grilla.innerHTML = celdasHtml;
+
+      if (!EVENTOS_MES || EVENTOS_MES.length === 0) {
+        detalle.innerHTML = `<div class="text-center text-muted py-1" style="font-size: 0.72rem;">Sin citas, exámenes ni retiros registrados este mes.</div>`;
+      } else {
+        detalle.innerHTML = EVENTOS_MES.map(ev => {
+          let badge = 'bg-primary-subtle text-primary';
+          let icono = '🩺';
+          if (ev.categoria === 'RETIRO') {
+            badge = 'bg-info-subtle text-dark';
+            icono = '💊';
+          } else if (ev.categoria === 'EXAMEN') {
+            badge = 'bg-warning-subtle text-dark';
+            icono = '🧪';
+          }
+          const horaTxt = ev.hora ? ` • ${ev.hora} hrs` : '';
+          return `
+            <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center" style="font-size: 0.73rem;">
+              <div>
+                <span class="me-1">${icono}</span>
+                <strong class="text-dark">${ev.titulo}</strong>
+                ${ev.detalle ? `<small class="text-muted d-block ms-4">${ev.detalle}</small>` : ''}
+              </div>
+              <span class="badge ${badge} rounded-pill px-2 py-1">Día ${ev.dia}${horaTxt}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderizarCalendarioSemana() {
+      const contenedor = document.getElementById('calendario-semana-dinamico');
+      if (!contenedor) return;
+
+      const hoyStr = contenedor.dataset.hoy;
+      const citaStr = contenedor.dataset.cita || '';
+      const baseDate = hoyStr ? new Date(hoyStr + 'T12:00:00') : new Date();
+
+      const diaSemana = baseDate.getDay();
+      const diffLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
+      const lunes = new Date(baseDate);
+      lunes.setDate(baseDate.getDate() + diffLunes);
+
+      const nombresDias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      let html = '';
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(lunes);
+        d.setDate(lunes.getDate() + i);
+        const iso = d.toISOString().slice(0, 10);
+        const esHoy = iso === hoyStr;
+        const esCita = citaStr && iso === citaStr;
+
+        let clases = 'p-2 rounded-3 border flex-fill ';
+        if (esHoy) {
+          clases += 'bg-primary text-white border-primary shadow-sm';
+        } else if (esCita) {
+          clases += 'bg-info-subtle text-dark border-info fw-bold';
+        } else {
+          clases += 'bg-light text-dark';
+        }
+
+        html += `
+          <div class="${clases}" style="min-width: 0;">
+            <small class="d-block ${esHoy ? 'text-white-50' : 'text-secondary'}" style="font-size: 0.65rem;">${nombresDias[i]}</small>
+            <span class="fw-bold d-block" style="font-size: 0.85rem;">${d.getDate()}</span>
+            <span class="d-block" style="font-size: 0.62rem; line-height: 1;">${esHoy ? 'Hoy' : (esCita ? 'Cita' : '&nbsp;')}</span>
+          </div>
+        `;
+      }
+
+      contenedor.innerHTML = html;
+    }
+
+    function actualizarEstadoRed() {
+      const badge = document.getElementById('indicador-red');
+      if (!badge) return;
+
+      if (navigator.onLine) {
+        badge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 fw-bold';
+        badge.innerHTML = '● En línea';
+      } else {
+        badge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1 fw-bold';
+        badge.innerHTML = '🟡 Modo Offline';
+      }
+    }
+
+    window.addEventListener('online', actualizarEstadoRed);
+    window.addEventListener('offline', actualizarEstadoRed);
+    document.addEventListener('DOMContentLoaded', () => {
+      actualizarEstadoRed();
+      renderizarCalendarioSemana();
+    });
+
+    const TOMA_ID = "{{ toma.id|default:'' }}";
+
+    function obtenerCSRFToken() {
+      const input = document.querySelector('[name=csrfmiddlewaretoken]');
+      if (input) return input.value;
+      if (document.cookie) {
+        const match = document.cookie.match(/csrftoken=([^;]+)/);
+        if (match) return match[1];
+      }
+      return '';
+    }
+
+    async function confirmarToma() {
+      const btn = document.getElementById('btn-confirmar');
+      if (!btn || !TOMA_ID) return;
+
+      btn.disabled = true;
+      btn.innerText = 'Registrando toma...';
+
+      const token = obtenerCSRFToken();
+
+      try {
+        const response = await fetch(`/api/v1/tomas/${TOMA_ID}/confirmar/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': token
+          }
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          const badge = document.getElementById('badge-estado');
+          if (badge) {
+            badge.className = "badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fw-bold";
+            badge.innerText = "Confirmada ✓";
+          }
+
+          const stockElem = document.getElementById('stock-val');
+          if (stockElem && data.stock_actual !== undefined) {
+            stockElem.innerText = data.stock_actual;
+          }
+
+          if (data.alerta_stock_bajo) {
+            const banner = document.getElementById('contenedor-alerta-stock');
+            if (banner) {
+              banner.classList.remove('d-none');
+              const stockAlerta = document.getElementById('stock-alerta-num');
+              const diasAlerta = document.getElementById('dias-alerta-num');
+              if (stockAlerta) stockAlerta.innerText = data.stock_actual;
+              if (diasAlerta) diasAlerta.innerText = data.dias_restantes;
+            }
+          }
+
+          btn.className = "btn btn-success-subtle text-success btn-senior rounded-3 w-100 mt-3 fw-bold disabled";
+          const hora = data.hora_confirmacion ? ` a las ${data.hora_confirmacion}` : '';
+          btn.innerHTML = `✓ Dosis Tomada Hoy${hora}`;
+
+          if (data.alerta_stock_bajo) {
+            mostrarToast(`¡Dosis registrada! ⚠️ Quedan solo ${data.stock_actual} dosis (${data.dias_restantes} días). Coordinar retiro CESFAM.`, true);
+          } else {
+            mostrarToast(data.mensaje || "¡Dosis registrada y stock descontado con éxito!", false);
+          }
+        } else {
+          btn.disabled = false;
+          btn.innerText = '✓ Confirmar Medicamento';
+          mostrarToast(data.error || "No se pudo confirmar la toma", true);
+        }
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        btn.innerText = '✓ Confirmar Medicamento';
+        mostrarToast("Error de conexión con el servidor", true);
+      }
+    }
+
+    function mostrarToast(msg, esError) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.className = esError
+        ? "alert alert-danger mt-3 text-center fw-bold py-2 shadow-sm"
+        : "alert alert-success mt-3 text-center fw-bold py-2 shadow-sm";
+      toast.innerText = msg;
+      toast.classList.remove('d-none');
+      setTimeout(() => { toast.classList.add('d-none'); }, 4500);
+    }
+  </script>
+{% endblock %}

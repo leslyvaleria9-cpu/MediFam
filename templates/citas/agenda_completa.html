@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+
+{% block title %}Agenda Médica e Insumos - MediFam{% endblock %}
+
+{% block content %}
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+    <!-- Barra superior de regreso -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <a href="{% url 'home' %}{% if perfil %}?perfil={{ perfil.id }}{% endif %}"
+         class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold text-decoration-none">
+        ← Volver al Inicio
+      </a>
+      <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-1 fw-bold">
+        📅 Agenda Centralizada
+      </span>
+    </div>
+
+    <!-- Título de cabecera -->
+    <div class="card card-senior bg-light p-3 mb-3 border">
+      <h5 class="fw-bold text-dark m-0">Calendario Familiar de Salud</h5>
+      <small class="text-muted">Controles, exámenes y retiro de insumos para {{ perfil.nombre_completo|default:"el Paciente" }}</small>
+    </div>
+
+    <!-- Selector rápido de perfil si hay más de uno -->
+    {% if perfiles and perfiles|length > 1 %}
+      <div class="mb-3">
+        <small class="text-uppercase fw-bold text-secondary d-block mb-1" style="font-size: 0.68rem;">
+          Paciente / Ficha
+        </small>
+        <div class="d-flex flex-wrap gap-1">
+          {% for p in perfiles %}
+            <a href="?mes={{ mes }}&anio={{ anio }}&perfil={{ p.id }}"
+               class="badge text-decoration-none rounded-pill px-3 py-2 {% if perfil and p.id == perfil.id %}bg-primary text-white fw-bold{% else %}bg-white text-dark border{% endif %}"
+               style="font-size: 0.72rem;">
+              {{ p.nombre_completo }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Botón para desplegar formulario de nueva cita (HU-05) -->
+    <div class="mb-3 d-flex justify-content-between align-items-center gap-2">
+      {% if perfil %}
+        <small class="text-secondary fw-semibold">Paciente: <strong>{{ perfil.nombre_completo }}</strong></small>
+      {% else %}
+        <small class="text-muted">Sin perfil seleccionado</small>
+      {% endif %}
+      <button class="btn btn-primary rounded-pill px-3 py-2 fw-bold btn-sm shadow-sm flex-shrink-0"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#formNuevaCita">
+        ➕ Agendar Cita
+      </button>
+    </div>
+
+    <!-- Formulario colapsable para agendar cita médica -->
+    <div class="collapse mb-3" id="formNuevaCita">
+      <div class="card card-senior p-3 bg-light border">
+        <h6 class="fw-bold text-dark mb-3">Nueva Cita o Control Médico</h6>
+        <form method="post" action="?mes={{ mes }}&anio={{ anio }}{% if perfil %}&perfil={{ perfil.id }}{% endif %}">
+          {% csrf_token %}
+
+          {% if perfiles %}
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary">Integrante / Paciente</label>
+              <select name="perfil_salud" class="form-select rounded-3">
+                {% for p in perfiles %}
+                  <option value="{{ p.id }}" {% if perfil and p.id == perfil.id %}selected{% endif %}>
+                    {{ p.nombre_completo }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+
+          {% if tipos_citas %}
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary">Tipo de Atención</label>
+              <select name="tipo" class="form-select rounded-3">
+                {% for valor, etiqueta in tipos_citas %}
+                  <option value="{{ valor }}">{{ etiqueta }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold text-secondary">Especialidad o Centro Médico</label>
+            <input type="text"
+                   name="especialidad_o_centro"
+                   class="form-control rounded-3"
+                   placeholder="Ej: Control Cardiovascular - CESFAM"
+                   required>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold text-secondary">Fecha y Hora</label>
+            <input type="datetime-local"
+                   name="fecha_hora"
+                   class="form-control rounded-3"
+                   required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-secondary">Preparación previa / Indicaciones</label>
+            <input type="text"
+                   name="preparacion_previa"
+                   class="form-control rounded-3"
+                   placeholder="Ej: Ayuno de 8 hrs, llevar carnet crónico">
+          </div>
+
+          <button type="submit" class="btn btn-success w-100 rounded-pill fw-bold py-2">
+            Guardar Cita en la Agenda
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- CALENDARIO MENSUAL NAVEGABLE -->
+    {% if semanas %}
+      <div class="card card-senior bg-white p-3 mb-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+          <a href="?mes={{ mes_ant }}&anio={{ anio_ant }}{% if perfil %}&perfil={{ perfil.id }}{% endif %}"
+             class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold text-decoration-none"
+             title="Mes anterior">
+            ◀
+          </a>
+
+          <div class="text-center">
+            <h6 class="fw-bold m-0 text-dark">{{ nombre_mes }}</h6>
+            {% if hoy %}
+              <a href="?mes={{ hoy.month }}&anio={{ hoy.year }}{% if perfil %}&perfil={{ perfil.id }}{% endif %}"
+                 class="text-primary text-decoration-none fw-semibold"
+                 style="font-size: 0.7rem;">
+                Ir a hoy
+              </a>
+            {% endif %}
+          </div>
+
+          <a href="?mes={{ mes_sig }}&anio={{ anio_sig }}{% if perfil %}&perfil={{ perfil.id }}{% endif %}"
+             class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold text-decoration-none"
+             title="Mes siguiente">
+            ▶
+          </a>
+        </div>
+
+        <div class="row text-center fw-bold text-muted small mb-1 g-1">
+          <div class="col">L</div>
+          <div class="col">M</div>
+          <div class="col">M</div>
+          <div class="col">J</div>
+          <div class="col">V</div>
+          <div class="col">S</div>
+          <div class="col">D</div>
+        </div>
+
+        {% for semana in semanas %}
+          <div class="row text-center g-1 mb-1">
+            {% for dia in semana %}
+              <div class="col">
+                {% if dia == 0 %}
+                  <div class="py-1">&nbsp;</div>
+                {% else %}
+                  <div class="py-1 rounded-3 small fw-semibold
+                    {% if hoy and dia == hoy.day and mes == hoy.month and anio == hoy.year %}bg-primary text-white fw-bold shadow-sm
+                    {% elif dia in dias_con_cita and dia in dias_con_retiro %}bg-info-subtle text-dark border border-primary fw-bold
+                    {% elif dia in dias_con_cita %}bg-warning-subtle text-dark border border-warning fw-bold
+                    {% elif dia in dias_con_retiro %}bg-info-subtle text-dark border border-info fw-bold
+                    {% else %}text-dark{% endif %}">
+                    {{ dia }}
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <div class="d-flex flex-wrap justify-content-center gap-3 mt-2 pt-2 border-top" style="font-size: 0.7rem;">
+          <span class="text-primary fw-semibold">■ Hoy</span>
+          <span class="text-warning-emphasis fw-semibold">■ Cita / Examen</span>
+          <span class="text-info-emphasis fw-semibold">■ Retiro por fecha</span>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- SECCIÓN 1: CONTROLES Y CITAS MÉDICAS PRÓXIMAS (HU-05) -->
+    <div class="mb-3">
+      <h6 class="fw-bold text-dark mb-2 px-1">
+        🩺 Controles Médicos y Exámenes{% if nombre_mes %} ({{ nombre_mes }}){% endif %}
+      </h6>
+      <div class="d-flex flex-column gap-2">
+        {% for c in citas %}
+          <div class="card card-senior p-3 bg-white border">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge bg-primary text-white rounded-pill px-2 py-1 small mb-1">
+                  {{ c.fecha_hora|date:"d M Y" }} - {{ c.fecha_hora|time:"H:i" }} hrs
+                </span>
+                <h6 class="fw-bold text-dark m-0">{{ c.get_tipo_display }}</h6>
+                <small class="text-secondary d-block">{{ c.especialidad_o_centro }}</small>
+
+                {% if c.perfil_salud.es_dependiente or c.perfil_salud.nivel_autonomia == 'DEPENDIENTE' %}
+                  {% if c.acompanante %}
+                    <small class="text-primary fw-semibold d-block mt-1">
+                      👥 Acompañante asignado: {{ c.acompanante.get_full_name|default:c.acompanante.username }}
+                    </small>
+                  {% endif %}
+                {% endif %}
+              </div>
+
+              <form method="post" action="{% url 'eliminar-cita' c.pk %}" class="m-0 flex-shrink-0" onsubmit="return confirm('¿Eliminar esta cita médica?')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0" style="font-size: 0.7rem;">
+                  🗑️
+                </button>
+              </form>
+            </div>
+
+            {% if c.preparacion_previa %}
+              <div class="alert alert-warning py-2 px-3 rounded-3 mt-2 mb-0 border-0 small fw-bold">
+                ⚠️ Preparación previa: {{ c.preparacion_previa }}
+              </div>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="p-3 text-center bg-light rounded-3 border text-muted small">
+            No hay citas médicas próximas para {% if nombre_mes %}{{ nombre_mes }}{% else %}este período{% endif %}.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- SECCIÓN 2: FECHAS DE RETIRO DE INSUMOS Y FARMACIA CESFAM (HU-02) -->
+    <div class="mb-3">
+      <h6 class="fw-bold text-dark mb-2 px-1">📦 Próximas Fechas de Retiro de Insumos (CESFAM)</h6>
+      <div class="d-flex flex-column gap-2">
+        {% for r in retiros_insumos %}
+          <div class="card card-senior p-3 bg-white border border-info-subtle">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="fs-4">💉</span>
+                <div>
+                  <h6 class="fw-bold text-dark m-0">{{ r.medicamento.nombre_comercial|capfirst }}</h6>
+                  <small class="text-secondary">{{ r.medicamento.principio_activo|capfirst }}</small>
+                </div>
+              </div>
+              <div class="text-end flex-shrink-0">
+                <span class="badge bg-info text-dark rounded-pill px-2 py-1 fw-bold">
+                  Retiro: {{ r.proxima_fecha_retiro|date:"d M Y" }}
+                </span>
+                <small class="d-block text-muted mt-1" style="font-size: 0.72rem;">Farmacia CESFAM</small>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="p-3 text-center bg-light rounded-3 border text-muted small">
+            No hay retiros periódicos de insumos registrados.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- CUADRO APARTE: CONTROLES PASADOS -->
+    <div class="card card-senior bg-light p-3 border">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-secondary m-0">🕒 Controles pasados</h6>
+        <span class="badge bg-secondary-subtle text-secondary rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+          {{ citas_pasadas|length }}
+        </span>
+      </div>
+
+      <div class="d-flex flex-column gap-2">
+        {% for ant in citas_pasadas %}
+          <div class="p-3 bg-white rounded-3 border text-secondary">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <strong class="small text-dark">{{ ant.get_tipo_display }}</strong>
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.7rem;">
+                {{ ant.fecha_hora|date:"d M Y - H:i" }}
+              </span>
+            </div>
+            <small class="d-block mt-1">{{ ant.especialidad_o_centro }}</small>
+            {% if ant.perfil_salud.es_dependiente or ant.perfil_salud.nivel_autonomia == 'DEPENDIENTE' %}
+              {% if ant.acompanante %}
+                <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                  👥 Acompañante asignado: {{ ant.acompanante.get_full_name|default:ant.acompanante.username }}
+                </small>
+              {% endif %}
+            {% endif %}
+            {% if ant.preparacion_previa %}
+              <small class="d-block text-muted mt-1" style="font-size: 0.72rem;">
+                Nota: {{ ant.preparacion_previa }}
+              </small>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="p-2 text-center text-muted small">
+            Aún no hay controles pasados registrados.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

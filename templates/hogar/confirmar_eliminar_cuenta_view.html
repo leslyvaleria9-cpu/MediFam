@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block title %}Eliminar Cuenta - MediFam{% endblock %}
+
+{% block content %}
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+    <div class="card card-senior bg-white p-4 border border-danger-subtle text-center">
+      <h5 class="fw-bold text-danger mb-2">⚠️ ¿Eliminar tu cuenta?</h5>
+      <p class="text-muted small mb-4">
+        Se cerrará tu sesión y se eliminará tu usuario de MediFam. Esta acción no se puede deshacer.
+      </p>
+
+      <form method="post" class="d-flex flex-column gap-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger rounded-pill fw-bold py-2">
+          Sí, eliminar mi cuenta
+        </button>
+        <a href="/hogar/" class="btn btn-outline-secondary rounded-pill fw-bold py-2 text-decoration-none">
+          Cancelar
+        </a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

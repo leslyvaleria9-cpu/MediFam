@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crear Cuenta Familiar - MediFam</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; }
+    .card-register { border-radius: 1.25rem; border: none; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+  </style>
+</head>
+<body class="d-flex align-items-center min-vh-100 py-4">
+
+  <div class="container" style="max-width: 460px;">
+    <div class="card card-register bg-white p-4 p-md-5">
+
+      <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle mb-2" style="width: 64px; height: 64px; font-size: 1.8rem;">
+          🏠
+        </div>
+        <h4 class="fw-bold text-dark m-0">Bienvenido a MediFam</h4>
+        <small class="text-muted">Crea tu cuenta y organiza tu salud familiar</small>
+      </div>
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2 px-3 rounded-3 small">
+          {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary">Tu Nombre Completo</label>
+          {{ form.nombre_completo }}
+          {% if form.nombre_completo.errors %}
+            <small class="text-danger d-block mt-1">{{ form.nombre_completo.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        {% if form.email %}
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-secondary">Correo Electrónico</label>
+            {{ form.email }}
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+              Te servirá para recuperar tu contraseña si la olvidas.
+            </small>
+            {% if form.email.errors %}
+              <small class="text-danger d-block mt-1">{{ form.email.errors.0 }}</small>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary">Nombre de Usuario (para ingresar)</label>
+          {{ form.username }}
+          {% if form.username.errors %}
+            <small class="text-danger d-block mt-1">{{ form.username.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary">Contraseña</label>
+          {{ form.password }}
+          {% if form.password.errors %}
+            <small class="text-danger d-block mt-1">{{ form.password.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <hr class="my-4 text-muted">
+
+        {% if form.modo_hogar %}
+          <div class="mb-3">
+            <label class="form-label small fw-bold text-primary d-block">¿Cómo quieres configurar tu Hogar?</label>
+            {% for radio in form.modo_hogar %}
+              <div class="form-check">
+                {{ radio.tag }}
+                <label class="form-check-label small fw-semibold" for="{{ radio.id_for_label }}">
+                  {{ radio.choice_label }}
+                </label>
+              </div>
+            {% endfor %}
+            {% if form.modo_hogar.errors %}
+              <small class="text-danger d-block mt-1">{{ form.modo_hogar.errors.0 }}</small>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if form.nombre_hogar %}
+          <div class="mb-3" id="bloqueCrearHogar">
+            <label class="form-label small fw-bold text-primary">Nombre de tu Hogar</label>
+            {{ form.nombre_hogar }}
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+              Ej: Hogar Morales, Familia González. Luego podrás sumar más familiares en <strong>Hogar</strong>.
+            </small>
+            {% if form.nombre_hogar.errors %}
+              <small class="text-danger d-block mt-1">{{ form.nombre_hogar.errors.0 }}</small>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if form.codigo_invitacion %}
+          <div class="mb-3 d-none" id="bloqueUnirseHogar">
+            <label class="form-label small fw-bold text-primary">Código de Invitación del Hogar</label>
+            {{ form.codigo_invitacion }}
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+              Pide el código de 6 caracteres a quien creó el hogar.
+            </small>
+            {% if form.codigo_invitacion.errors %}
+              <small class="text-danger d-block mt-1">{{ form.codigo_invitacion.errors.0 }}</small>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold py-2 shadow-sm mt-2">
+          Crear Cuenta y Empezar
+        </button>
+      </form>
+
+      <div class="mt-4 text-center border-top pt-3">
+        <small class="text-muted">¿Ya tienes una cuenta familiar? </small>
+        <a href="{% url 'login' %}" class="fw-bold text-decoration-none">Inicia Sesión aquí</a>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function toggleModoHogar() {
+      const bloqueCrear = document.getElementById('bloqueCrearHogar');
+      const bloqueUnirse = document.getElementById('bloqueUnirseHogar');
+      const seleccionado = document.querySelector('input[name="modo_hogar"]:checked')?.value;
+
+      if (bloqueCrear) {
+        bloqueCrear.classList.toggle('d-none', seleccionado === 'UNIRSE');
+      }
+      if (bloqueUnirse) {
+        bloqueUnirse.classList.toggle('d-none', seleccionado !== 'UNIRSE');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      toggleModoHogar();
+      document.querySelectorAll('input[name="modo_hogar"]').forEach((el) => {
+        el.addEventListener('change', toggleModoHogar);
+      });
+    });
+  </script>
+
+</body>
+</html>

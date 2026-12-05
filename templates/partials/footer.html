@@ -1,0 +1,27 @@
+<footer class="w-100 bg-white border-top flex-shrink-0">
+  <nav class="py-2 px-2 w-100">
+    <div class="d-flex justify-content-around align-items-center">
+
+      <a href="{% url 'home' %}" class="btn btn-sm text-decoration-none d-flex flex-column align-items-center px-2 py-1 {% if request.resolver_match.url_name == 'home' %}text-primary fw-bold{% else %}text-secondary fw-semibold{% endif %}">
+        <span class="fs-5">🏠</span>
+        <span style="font-size: 0.7rem;">Inicio</span>
+      </a>
+
+      <a href="{% url 'botiquin-lista' %}" class="btn btn-sm text-decoration-none d-flex flex-column align-items-center px-2 py-1 {% if request.resolver_match.url_name == 'botiquin-lista' %}text-primary fw-bold{% else %}text-secondary fw-semibold{% endif %}">
+        <span class="fs-5">💊</span>
+        <span style="font-size: 0.7rem;">Botiquín</span>
+      </a>
+
+      <a href="{% url 'recetas-repositorio' %}" class="btn btn-sm text-decoration-none d-flex flex-column align-items-center px-2 py-1 {% if request.resolver_match.url_name == 'recetas-repositorio' %}text-primary fw-bold{% else %}text-secondary fw-semibold{% endif %}">
+        <span class="fs-5">📄</span>
+        <span style="font-size: 0.7rem;">Docs</span>
+      </a>
+
+      <a href="{% url 'agenda-completa' %}" class="btn btn-sm text-decoration-none d-flex flex-column align-items-center px-2 py-1 {% if request.resolver_match.url_name == 'agenda-completa' %}text-primary fw-bold{% else %}text-secondary fw-semibold{% endif %}">
+        <span class="fs-5">🗓️</span>
+        <span style="font-size: 0.7rem;">Citas</span>
+      </a>
+
+    </div>
+  </nav>
+</footer>

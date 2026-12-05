@@ -1,0 +1,19 @@
+# Variables de entorno y secretos (IMPORTANTE)
+.env
+
+# Archivos de Python / Django
+*.pyc
+__pycache__/
+*.sqlite3
+
+# Archivos subidos por usuarios
+media/
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Configuración de editores
+.vscode/
+.idea/

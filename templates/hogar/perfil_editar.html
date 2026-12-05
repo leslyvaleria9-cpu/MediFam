@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar Perfil - MediFam{% endblock %}
+
+{% block content %}
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+    <div class="d-flex justify-content-between align-items-center pb-3 border-bottom mb-3">
+      <div>
+        <h1 class="h5 fw-bold text-dark m-0">✏️ Editar Ficha y SOS</h1>
+        <small class="text-secondary">{{ perfil.nombre_completo }}</small>
+      </div>
+      <a href="/hogar/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold text-decoration-none">
+        ← Volver al Hogar
+      </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="text-center mb-3">
+        <div class="rounded-circle overflow-hidden mx-auto border border-2 border-primary shadow-sm mb-2" style="width: 76px; height: 76px;">
+          {% if perfil.foto_perfil %}
+            <img src="{{ perfil.foto_perfil.url }}" alt="{{ perfil.nombre_completo }}" class="w-100 h-100" style="object-fit: cover;">
+          {% else %}
+            <div class="w-100 h-100 bg-primary text-white fw-bold fs-3 d-flex align-items-center justify-content-center">
+              {{ perfil.nombre_completo|slice:":1"|default:"P" }}
+            </div>
+          {% endif %}
+        </div>
+
+        <label class="form-label small fw-bold text-primary d-block mb-1">📷 Foto de perfil</label>
+        <input type="file" name="foto_perfil" accept="image/*" class="form-control form-control-sm rounded-3">
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold mb-1">Nombre completo</label>
+        <input type="text" name="nombre_completo" class="form-control form-control-sm rounded-3"
+               value="{{ perfil.nombre_completo }}" required>
+      </div>
+
+      <hr class="my-3">
+      <h6 class="fw-bold text-primary small mb-2">🩺 Antecedentes Médicos</h6>
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold mb-1">Condiciones médicas / Diagnósticos</label>
+        <textarea name="condiciones_medicas" rows="2" class="form-control form-control-sm rounded-3"
+                  placeholder="Ej: Hipertensión, Diabetes tipo 2">{{ perfil.condiciones_medicas|default:'' }}</textarea>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold mb-1">Alergias</label>
+        <input type="text" name="alergias" class="form-control form-control-sm rounded-3"
+               value="{{ perfil.alergias|default:'' }}"
+               placeholder="Ej: Penicilina, mariscos">
+      </div>
+
+      <hr class="my-3">
+      <h6 class="fw-bold text-danger small mb-2">🚨 Contacto de Emergencia (SOS)</h6>
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold mb-1">Nombre del contacto</label>
+        <input type="text" name="contacto_emergencia_nombre" class="form-control form-control-sm rounded-3"
+               value="{{ perfil.contacto_emergencia_nombre|default:'' }}"
+               placeholder="Ej: Hija / Hermano / Vecino">
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold mb-1">Teléfono de emergencia</label>
+        <input type="tel" name="contacto_emergencia_telefono" class="form-control form-control-sm rounded-3"
+               value="{{ perfil.contacto_emergencia_telefono|default:'' }}"
+               placeholder="Ej: +56 9 1234 5678">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill fw-bold py-2 shadow-sm">
+        Guardar cambios
+      </button>
+    </form>
+  </div>
+{% endblock %}

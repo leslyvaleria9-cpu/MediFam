@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+
+{% block title %}Mi Hogar - MediFam{% endblock %}
+
+{% block content %}
+  <div class="bg-white rounded-4 shadow-sm border border-light-subtle p-3">
+
+    <!-- Cabecera con botón de retorno a Mi Día -->
+    <div class="d-flex align-items-center justify-content-between mb-3 pt-1">
+      <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-bold d-flex align-items-center gap-1 text-decoration-none">
+        <span>←</span>
+        <span>Mi Día</span>
+      </a>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-bold">
+        Hogar Activo
+      </span>
+    </div>
+
+    <!-- Título del Hogar + Código de Invitación -->
+    <div class="card card-senior bg-light p-3 mb-3 border">
+      <div class="d-flex justify-content-between align-items-center gap-2" style="min-width: 0;">
+        <div style="min-width: 0; flex: 1 1 auto;">
+          <small class="text-uppercase fw-bold text-secondary d-block" style="font-size: 0.68rem;">Gestión Familiar</small>
+          <h5 class="fw-bold text-dark m-0 text-truncate">🏠 {{ hogar.nombre_hogar|default:"Hogar Familiar" }}</h5>
+          <small class="text-muted" style="font-size: 0.72rem;">
+            {{ perfiles|length }} integrante{{ perfiles|length|pluralize:"s" }}
+          </small>
+        </div>
+        {% if hogar.codigo_invitacion %}
+          <div class="text-end" style="flex-shrink: 0;">
+            <small class="text-muted d-block" style="font-size: 0.68rem;">Código invitación</small>
+            <span class="badge bg-primary text-white fs-6 px-3 py-1 rounded-pill shadow-sm text-nowrap" style="letter-spacing: 1px;">
+              {{ hogar.codigo_invitacion }}
+            </span>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if hogar.pk %}
+        <div class="mt-2 pt-2 border-top d-flex justify-content-end">
+          <a href="{% url 'hogar-eliminar' hogar.pk %}"
+             class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold text-decoration-none"
+             style="font-size: 0.7rem;">
+            🗑️ Eliminar hogar
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Acceso directo a Documentos familiares -->
+    <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 bg-light border mb-3" style="min-width: 0;">
+      <div class="d-flex align-items-center gap-2" style="min-width: 0; flex: 1 1 auto;">
+        <span class="fs-5" style="flex-shrink: 0;">📄</span>
+        <div style="min-width: 0;">
+          <div class="fw-bold text-dark small text-truncate">Documentos familiares</div>
+          <small class="text-muted d-block text-truncate" style="font-size: 0.68rem;">Ver recetas y exámenes de toda la casa</small>
+        </div>
+      </div>
+      <a href="{% url 'recetas-repositorio' %}?hogar=1"
+         class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold text-decoration-none text-nowrap"
+         style="font-size: 0.72rem; flex-shrink: 0;">
+        Abrir →
+      </a>
+    </div>
+
+    <!-- 1. INTEGRANTES DEL HOGAR + AGREGAR PERSONA -->
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <small class="text-uppercase fw-bold text-secondary" style="font-size: 0.7rem; letter-spacing: 0.5px;">
+          👥 Integrantes del Hogar
+        </small>
+        <button class="btn btn-primary btn-sm rounded-pill fw-bold px-3 py-1"
+                style="font-size: 0.72rem;"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#formAgregarPersona">
+          + Persona
+        </button>
+      </div>
+
+      <!-- Formulario colapsable para agregar familiar dependiente -->
+      <div class="collapse mb-2" id="formAgregarPersona">
+        <form method="post" enctype="multipart/form-data" class="p-3 bg-light rounded-3 border">
+          {% csrf_token %}
+          <label class="form-label small fw-bold text-secondary mb-1">Nombre del familiar a cuidar</label>
+          <div class="input-group input-group-sm">
+            <input type="text" name="nombre_completo" class="form-control rounded-start-3" placeholder="Ej: Valeska o Mamá" required>
+            <button type="submit" class="btn btn-success fw-bold rounded-end-3 px-3">Guardar</button>
+          </div>
+          <small class="text-muted d-block mt-1" style="font-size: 0.68rem;">
+            Se crea su ficha médica dentro del hogar sin necesidad de crearle usuario ni clave.
+          </small>
+        </form>
+      </div>
+
+      <!-- Fila horizontal compacta de integrantes -->
+      <div class="d-flex gap-2 overflow-auto pb-1">
+        {% for p in perfiles %}
+          <div class="card border border-light-subtle rounded-4 p-2 text-center shadow-sm flex-shrink-0 bg-white" style="width: 148px;">
+            <div class="rounded-circle overflow-hidden mx-auto border border-primary-subtle mb-1 shadow-sm" style="width: 46px; height: 46px;">
+              {% if p.foto_perfil %}
+                <img src="{{ p.foto_perfil.url }}" alt="{{ p.nombre_completo }}" class="w-100 h-100" style="object-fit: cover;">
+              {% elif p.foto %}
+                <img src="{{ p.foto.url }}" alt="{{ p.nombre_completo }}" class="w-100 h-100" style="object-fit: cover;">
+              {% else %}
+                <div class="w-100 h-100 bg-primary-subtle text-primary fw-bold fs-6 d-flex align-items-center justify-content-center">
+                  {{ p.nombre_completo|slice:":1"|default:"U"|upper }}
+                </div>
+              {% endif %}
+            </div>
+
+            <span class="fw-bold text-dark text-truncate d-block small">{{ p.nombre_completo }}</span>
+            <small class="text-muted d-block text-truncate mb-2" style="font-size: 0.66rem;">
+              {{ p.get_nivel_autonomia_display|default:"Ficha de salud"|truncatewords:2 }}
+            </small>
+
+            <div class="d-flex justify-content-center gap-1">
+              <a href="{% url 'perfil-editar' p.pk %}"
+                 class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0 fw-bold text-decoration-none"
+                 style="font-size: 0.68rem;">
+                ✏️ Editar
+              </a>
+              <button type="button"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#sos-hogar-{{ p.pk }}"
+                      aria-expanded="false"
+                      aria-controls="sos-hogar-{{ p.pk }}"
+                      class="btn btn-danger btn-sm rounded-pill px-2 py-0 fw-bold"
+                      style="font-size: 0.68rem;">
+                🚨 SOS
+              </button>
+            </div>
+          </div>
+        {% empty %}
+          <div class="p-3 bg-light rounded-3 text-muted small w-100 text-center">
+            No hay personas registradas en este hogar.
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Paneles SOS desplegables para cada persona del hogar -->
+      {% for p in perfiles %}
+        <div class="collapse mt-2" id="sos-hogar-{{ p.pk }}">
+          <div class="border border-danger-subtle rounded-4 p-3 bg-danger-subtle text-dark">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="text-danger small">🚨 Ficha SOS — {{ p.nombre_completo }}</strong>
+              <button type="button"
+                      class="btn-close btn-sm"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#sos-hogar-{{ p.pk }}"
+                      aria-label="Cerrar"></button>
+            </div>
+
+            <div class="small mb-1">
+              <strong>🩺 Condiciones:</strong> {{ p.condiciones_medicas|default:"No registradas" }}
+            </div>
+            <div class="small mb-1">
+              <strong>⚠️ Alergias:</strong> {{ p.alergias|default:"Ninguna registrada" }}
+            </div>
+            <div class="small mb-2">
+              <strong>📞 Emergencia:</strong> {{ p.contacto_emergencia_nombre|default:"No asignado" }}
+              {% if p.contacto_emergencia_telefono %}({{ p.contacto_emergencia_telefono }}){% endif %}
+            </div>
+
+            {% if p.contacto_emergencia_telefono %}
+              <a href="tel:{{ p.contacto_emergencia_telefono }}"
+                 class="btn btn-danger btn-sm w-100 rounded-pill fw-bold text-decoration-none">
+                📞 Llamar a {{ p.contacto_emergencia_nombre|default:"Emergencia" }}
+              </a>
+            {% else %}
+              <div class="small text-muted fst-italic">
+                Sin teléfono SOS configurado. Puedes agregarlo en ✏️ Editar.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- 2. RESUMEN GENERAL DE FECHAS IMPORTANTES -->
+    <div class="card border border-light-subtle rounded-4 p-3 shadow-sm mb-3 bg-white">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-dark m-0" style="font-size: 0.85rem;">🗓️ Fechas Importantes</h6>
+        <a href="{% url 'agenda-completa' %}" class="text-primary fw-bold text-decoration-none text-nowrap" style="font-size: 0.72rem; flex-shrink: 0;">
+          Ver agenda →
+        </a>
+      </div>
+
+      <div class="d-flex flex-column gap-2">
+        {% for c in citas_pendientes|slice:":3" %}
+          <div class="p-2 rounded-3 bg-light border-start border-3 border-primary d-flex align-items-center justify-content-between gap-2" style="min-width: 0;">
+            <div style="min-width: 0; flex: 1 1 auto;">
+              <div class="fw-bold text-dark small text-truncate">{{ c.get_tipo_display }}</div>
+              <small class="text-muted d-block text-truncate" style="font-size: 0.7rem;">
+                {{ c.perfil_salud.nombre_completo }} · {{ c.especialidad_o_centro }}
+              </small>
+            </div>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1 text-nowrap" style="font-size: 0.68rem; flex-shrink: 0;">
+              {{ c.fecha_hora|date:"d M · H:i" }}
+            </span>
+          </div>
+        {% endfor %}
+
+        {% for r in retiros_proximos|slice:":2" %}
+          <div class="p-2 rounded-3 bg-light border-start border-3 border-info d-flex align-items-center justify-content-between gap-2" style="min-width: 0;">
+            <div style="min-width: 0; flex: 1 1 auto;">
+              <div class="fw-bold text-dark small text-truncate">
+                Retiro: {{ r.medicamento.nombre_comercial|default:r.medicamento.principio_activo|capfirst }}
+              </div>
+              <small class="text-muted d-block text-truncate" style="font-size: 0.7rem;">
+                Retiro / Insumos
+              </small>
+            </div>
+            <span class="badge bg-info-subtle text-dark rounded-pill px-2 py-1 text-nowrap" style="font-size: 0.68rem; flex-shrink: 0;">
+              {{ r.proxima_fecha_retiro|date:"d M" }}
+            </span>
+          </div>
+        {% endfor %}
+
+        {% if not citas_pendientes and not retiros_proximos %}
+          <p class="text-muted small m-0 text-center py-1">No hay fechas importantes pendientes.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 3. RESUMEN GENERAL DE REMEDIOS Y DOSIS -->
+    <div class="card border border-light-subtle rounded-4 p-3 shadow-sm mb-3 bg-white">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-dark m-0" style="font-size: 0.85rem;">💊 Resumen de Remedios</h6>
+        <a href="{% url 'botiquin-lista' %}" class="text-primary fw-bold text-decoration-none text-nowrap" style="font-size: 0.72rem; flex-shrink: 0;">
+          Botiquín →
+        </a>
+      </div>
+
+      <div class="row g-2 text-center mb-2">
+        <div class="col-4">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="fw-bold text-dark small">{{ medicamentos|length }}</div>
+            <small class="text-muted" style="font-size: 0.66rem;">En botiquín</small>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="fw-bold text-success small">{{ confirmadas|default:0 }}/{{ total_tomas|default:0 }}</div>
+            <small class="text-muted" style="font-size: 0.66rem;">Dosis hoy</small>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="fw-bold text-warning-emphasis small">{{ pendientes|default:0 }}</div>
+            <small class="text-muted" style="font-size: 0.66rem;">Pendientes</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-column gap-1">
+        {% for med in medicamentos|slice:":5" %}
+          <div class="py-1 px-2 rounded-2 bg-light d-flex justify-content-between align-items-center gap-2" style="min-width: 0;">
+            <div style="min-width: 0; flex: 1 1 auto;">
+              <span class="small fw-semibold text-dark text-truncate d-block">
+                {{ med.nombre_comercial|default:med.principio_activo|capfirst }}
+              </span>
+              {% if med.persona_nombre %}
+                <small class="text-muted d-block text-truncate" style="font-size: 0.66rem;">
+                  👤 {{ med.persona_nombre }}
+                </small>
+              {% elif med.paciente_asignado %}
+                <small class="text-muted d-block text-truncate" style="font-size: 0.66rem;">
+                  👤 {{ med.paciente_asignado.nombre_completo }}
+                </small>
+              {% endif %}
+            </div>
+
+            {% if med.stock and med.stock.tipo_control == 'FECHA_RETIRO' %}
+              <span class="badge bg-info-subtle text-dark rounded-pill text-nowrap" style="font-size: 0.66rem; flex-shrink: 0;">
+                {{ med.stock.proxima_fecha_retiro|date:"d M"|default:"Retiro" }}
+              </span>
+            {% elif med.stock and med.stock.cantidad_actual is not None and med.stock.umbral_dinamico is not None and med.stock.cantidad_actual <= med.stock.umbral_dinamico %}
+              <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill text-nowrap" style="font-size: 0.66rem; flex-shrink: 0;">
+                ⚠️ {{ med.stock.cantidad_actual }} und.
+              </span>
+            {% else %}
+              <span class="badge bg-success-subtle text-success rounded-pill text-nowrap" style="font-size: 0.66rem; flex-shrink: 0;">
+                {{ med.stock.cantidad_actual|default:0 }} und.
+              </span>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="text-muted small m-0 text-center py-1">Aún no hay remedios registrados.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 4. HISTORIAL DE TOMAS DEL HOGAR (VÍA FUNCIÓN POSTGRESQL) -->
+    <div class="card border border-light-subtle rounded-4 p-3 shadow-sm mb-3 bg-white">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-dark m-0" style="font-size: 0.85rem;">📋 Historial de Tomas del Hogar</h6>
+        <span class="badge bg-light text-secondary border rounded-pill px-2 py-1" style="font-size: 0.66rem;">
+          {{ historial_sp|length }} registro{{ historial_sp|length|pluralize:"s" }}
+        </span>
+      </div>
+
+      <div class="d-flex flex-column gap-2">
+        {% for reg in historial_sp|slice:":6" %}
+          <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center gap-2" style="min-width: 0;">
+            <div style="min-width: 0; flex: 1 1 auto;">
+              <div class="fw-bold text-dark small text-truncate">
+                {{ reg.medicamento|default:"Medicamento" }}
+              </div>
+              <small class="text-muted d-block text-truncate" style="font-size: 0.68rem;">
+                {{ reg.paciente|default:"Integrante" }}{% if reg.momento %} · {{ reg.momento }}{% endif %}
+              </small>
+            </div>
+            <span class="badge {% if reg.estado == 'CONFIRMADA' or reg.estado == 'REALIZADA' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning-emphasis{% endif %} rounded-pill px-2 py-1 text-nowrap" style="font-size: 0.66rem; flex-shrink: 0;">
+              {{ reg.estado|default:"REGISTRADA" }}
+            </span>
+          </div>
+        {% empty %}
+          <p class="text-muted small m-0 text-center py-1">Sin registros en el historial del hogar aún.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 5. CUENTA DE USUARIO -->
+    <div class="card border border-danger-subtle bg-light rounded-4 p-3">
+      <div class="d-flex justify-content-between align-items-center gap-2" style="min-width: 0;">
+        <div style="min-width: 0; flex: 1 1 auto;">
+          <div class="fw-bold text-danger small">⚠️ Cuenta de usuario</div>
+          <small class="text-muted d-block text-truncate" style="font-size: 0.7rem;">
+            Elimina tu cuenta de acceso de forma permanente.
+          </small>
+        </div>
+        <a href="{% url 'cuenta-eliminar' %}"
+           class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold text-decoration-none text-nowrap"
+           style="font-size: 0.7rem; flex-shrink: 0;">
+          Eliminar cuenta
+        </a>
+      </div>
+    </div>
+
+  </div>
+{% endblock %}
