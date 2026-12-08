@@ -73,33 +73,88 @@ def _perfiles_permitidos(request):
 
 
 def _seleccionar_perfil(request, perfiles):
-    """Selecciona el perfil activo validando siempre que pertenezca a los perfiles permitidos."""
+    """
+    Selecciona el perfil activo priorizando:
+    1) Selección explícita en GET (?perfil=...) o POST (perfil_salud).
+    2) Si la sesión aún no fijó perfil_activo_id o la solicitud viene de home/agenda sin ?perfil=,
+       la ficha propia vinculada al usuario autenticado (usuario=request.user).
+    3) El perfil guardado en sesión si existe entre los permitidos.
+    4) El primer perfil permitido como respaldo.
+    """
     if not perfiles or not perfiles.exists():
         return None
 
-    perfil_id = (
+    perfil_explicito = (
         request.GET.get('perfil')
         or request.POST.get('perfil_salud')
-        or request.session.get('perfil_activo_id')
-    )
-    if perfil_id:
-        encontrado = perfiles.filter(pk=str(perfil_id).strip()).first()
+        or ''
+    ).strip()
+    if perfil_explicito:
+        encontrado = perfiles.filter(pk=perfil_explicito).first()
         if encontrado:
             request.session['perfil_activo_id'] = str(encontrado.pk)
             return encontrado
 
+    propio = None
     if request.user.is_authenticated and hasattr(PerfilSalud, 'usuario'):
         propio = perfiles.filter(usuario=request.user).first()
-        if propio:
-            request.session['perfil_activo_id'] = str(propio.pk)
-            return propio
+
+    perfil_sesion = (request.session.get('perfil_activo_id') or '').strip()
+    if perfil_sesion:
+        encontrado_sesion = perfiles.filter(pk=perfil_sesion).first()
+        if encontrado_sesion:
+            # Si el usuario entra a la agenda sin ?perfil= ni POST y tiene ficha propia,
+            # priorizamos su ficha propia salvo que haya cambiado explícitamente en esta sesión.
+            if propio and request.method == 'GET' and not request.session.get('perfil_elegido_manualmente'):
+                request.session['perfil_activo_id'] = str(propio.pk)
+                return propio
+            return encontrado_sesion
+
+    if propio:
+        request.session['perfil_activo_id'] = str(propio.pk)
+        return propio
 
     primero = perfiles.order_by('pk').first()
     if primero:
         request.session['perfil_activo_id'] = str(primero.pk)
-        return primero
+    return primero
 
-    return None
+
+def _resolver_acompanante(request, perfil):
+    """Asigna acompañante solo si el perfil es dependiente y el usuario no es el mismo paciente."""
+    if not request.user.is_authenticated or not perfil:
+        return None
+
+    es_dependiente = (
+        getattr(perfil, 'nivel_autonomia', None) == 'DEPENDIENTE'
+        or bool(getattr(perfil, 'es_dependiente', False))
+    )
+    if not es_dependiente:
+        return None
+
+    usuario_perfil = getattr(perfil, 'usuario', None)
+    if usuario_perfil is not None and usuario_perfil == request.user:
+        return None
+
+    return request.user
+
+
+def _sanitizar_acompanante_cita(cita):
+    """Evita que un registro de cita muestre al mismo usuario del perfil como su propio acompañante."""
+    if not cita or not getattr(cita, 'acompanante', None):
+        return cita
+
+    perfil = getattr(cita, 'perfil_salud', None)
+    usuario_perfil = getattr(perfil, 'usuario', None) if perfil else None
+    es_dependiente = (
+        getattr(perfil, 'nivel_autonomia', None) == 'DEPENDIENTE'
+        or bool(getattr(perfil, 'es_dependiente', False))
+    ) if perfil else False
+
+    if (usuario_perfil is not None and cita.acompanante == usuario_perfil) or not es_dependiente:
+        cita.acompanante = None
+
+    return cita
 
 
 def _crear_cita_desde_post(request, perfil):
@@ -135,15 +190,19 @@ def _crear_cita_desde_post(request, perfil):
     if timezone.is_naive(fecha_dt):
         fecha_dt = timezone.make_aware(fecha_dt, timezone.get_current_timezone())
 
+    acompanante_asignado = _resolver_acompanante(request, perfil)
+
     cita = CitaMedica.objects.create(
         perfil_salud=perfil,
         tipo=tipo_raw,
         especialidad_o_centro=especialidad_o_centro,
         fecha_hora=fecha_dt,
         preparacion_previa=preparacion_previa or None,
-        acompanante=request.user if request.user.is_authenticated else None,
+        acompanante=acompanante_asignado,
         realizada=False,
     )
+    request.session['perfil_activo_id'] = str(perfil.pk)
+    request.session['perfil_elegido_manualmente'] = True
     messages.success(request, 'Cita médica agendada correctamente.')
     return cita
 
@@ -175,6 +234,8 @@ class CitasProximasAPIView(APIView):
             citas = citas.filter(perfil_salud=perfil_filtrado)
 
         citas = citas.order_by('fecha_hora')
+        for cita in citas:
+            _sanitizar_acompanante_cita(cita)
         serializer = CitaMedicaSerializer(citas, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -182,6 +243,9 @@ class CitasProximasAPIView(APIView):
 @login_required
 def citas_view(request):
     """Permite listar y crear citas médicas reales usando los campos de CitaMedica."""
+    if request.GET.get('perfil'):
+        request.session['perfil_elegido_manualmente'] = True
+
     perfiles = _perfiles_permitidos(request)
     perfil = _seleccionar_perfil(request, perfiles)
 
@@ -191,10 +255,12 @@ def citas_view(request):
         return redirect('citas-lista')
 
     citas = (
-        CitaMedica.objects.filter(perfil_salud=perfil).order_by('fecha_hora')
+        list(CitaMedica.objects.filter(perfil_salud=perfil).select_related('perfil_salud', 'perfil_salud__usuario', 'acompanante').order_by('fecha_hora'))
         if perfil
-        else CitaMedica.objects.none()
+        else []
     )
+    for cita in citas:
+        _sanitizar_acompanante_cita(cita)
 
     tipos_citas = getattr(CitaMedica, 'TIPOS_CITAS', [])
     return render(
@@ -229,6 +295,9 @@ def agenda_completa_view(request):
     Permite navegar entre meses, ver días con cita o retiro por fecha,
     unificar citas médicas y retiros de insumos/fármacos, y agendar nuevas citas.
     """
+    if request.GET.get('perfil'):
+        request.session['perfil_elegido_manualmente'] = True
+
     hoy = timezone.localdate()
     ahora = timezone.now()
 
@@ -263,23 +332,30 @@ def agenda_completa_view(request):
             perfil_salud=perfil,
             fecha_hora__year=anio,
             fecha_hora__month=mes,
-        ).order_by('fecha_hora')
+        )
+        .select_related('perfil_salud', 'perfil_salud__usuario', 'acompanante')
+        .order_by('fecha_hora')
         if perfil
         else CitaMedica.objects.none()
     )
 
     citas_proximas_mes = [
-        c for c in citas_mes_qs
+        _sanitizar_acompanante_cita(c)
+        for c in citas_mes_qs
         if c.fecha_hora and not c.realizada and c.fecha_hora >= ahora
     ]
 
-    citas_pasadas = (
-        CitaMedica.objects.filter(perfil_salud=perfil)
-        .filter(fecha_hora__lt=ahora)
-        .order_by('-fecha_hora')
-        if perfil
-        else CitaMedica.objects.none()
-    )
+    citas_pasadas = [
+        _sanitizar_acompanante_cita(c)
+        for c in (
+            CitaMedica.objects.filter(perfil_salud=perfil)
+            .filter(fecha_hora__lt=ahora)
+            .select_related('perfil_salud', 'perfil_salud__usuario', 'acompanante')
+            .order_by('-fecha_hora')
+            if perfil
+            else []
+        )
+    ]
 
     dias_con_cita = {
         timezone.localtime(c.fecha_hora).day

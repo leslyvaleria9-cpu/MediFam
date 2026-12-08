@@ -1,19 +1,27 @@
-# Variables de entorno y secretos (IMPORTANTE)
-.env
-
-# Archivos de Python / Django
-*.pyc
-__pycache__/
-*.sqlite3
-
-# Archivos subidos por usuarios
-media/
-
-# Entornos virtuales
+# Entorno Virtual (Nunca debe subirse)
 venv/
 .venv/
 env/
 
-# Configuración de editores
+# Variables de Entorno y Secretos (CRÍTICO: Protección de Contraseñas)
+.env
+.env.local
+*.env
+
+# Compilados y Caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Archivos de Base de Datos Local
+*.sqlite3
+*.db
+
+# Archivos Multimedia de Usuario
+/media/*
+!/media/.gitkeep
+
+# Configuración de Editores
 .vscode/
 .idea/
+.DS_Store

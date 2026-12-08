@@ -201,7 +201,7 @@
                 <small class="text-secondary d-block">{{ c.especialidad_o_centro }}</small>
 
                 {% if c.perfil_salud.es_dependiente or c.perfil_salud.nivel_autonomia == 'DEPENDIENTE' %}
-                  {% if c.acompanante %}
+                  {% if c.acompanante and c.acompanante != c.perfil_salud.usuario %}
                     <small class="text-primary fw-semibold d-block mt-1">
                       👥 Acompañante asignado: {{ c.acompanante.get_full_name|default:c.acompanante.username }}
                     </small>
@@ -281,7 +281,7 @@
             </div>
             <small class="d-block mt-1">{{ ant.especialidad_o_centro }}</small>
             {% if ant.perfil_salud.es_dependiente or ant.perfil_salud.nivel_autonomia == 'DEPENDIENTE' %}
-              {% if ant.acompanante %}
+              {% if ant.acompanante and ant.acompanante != ant.perfil_salud.usuario %}
                 <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
                   👥 Acompañante asignado: {{ ant.acompanante.get_full_name|default:ant.acompanante.username }}
                 </small>

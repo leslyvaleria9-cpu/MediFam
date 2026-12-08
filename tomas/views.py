@@ -1,6 +1,8 @@
+import calendar
 import logging
 import uuid
 from datetime import datetime, time
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import connection, transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from medicamentos.models import InventarioStock, Medicamento
-from usuarios.models import Hogar, PerfilSalud
+from usuarios.models import Hogar, MembresiaHogar, PerfilSalud
 from .models import RegistroToma
 from .serializers import RegistroTomaSerializer
 
@@ -377,8 +379,8 @@ def confirmar_toma_view(request, pk):
 def hogar_view(request):
     """
     Vista del Hogar / Panel Familiar (HU-06 y HU-02):
-    Permite auditar las tomas del día, monitorear el stock del botiquín
-    y revisar próximas citas médicas y retiros del hogar.
+    Permite crear fichas de integrantes dependientes, auditar las tomas del día,
+    monitorear el stock del botiquín y revisar próximas citas médicas y retiros del hogar.
     """
     hoy = timezone.localdate()
 
@@ -388,8 +390,53 @@ def hogar_view(request):
     hogar_candidato = getattr(perfil_principal, 'hogar', None) if perfil_principal else None
     hogar = hogar_candidato if (hogar_candidato and hogar_candidato in hogares_permitidos) else None
 
+    if not hogar and hogares_permitidos.exists():
+        hogar = hogares_permitidos.order_by('pk').first()
+
+    if request.method == 'POST':
+        nombre_dep = (request.POST.get('nombre_completo') or '').strip()[:150]
+        condiciones = (request.POST.get('condiciones_medicas') or '').strip()
+        alergias = (request.POST.get('alergias') or '').strip()
+        contacto_nombre = (request.POST.get('contacto_emergencia_nombre') or '').strip()[:120]
+        contacto_tel = (request.POST.get('contacto_emergencia_telefono') or '').strip()[:30]
+        nivel_req = (request.POST.get('nivel_autonomia') or 'DEPENDIENTE').strip().upper()
+
+        niveles_validos = {code for code, _ in PerfilSalud.NIVELES_AUTONOMIA}
+        nivel_final = nivel_req if nivel_req in niveles_validos else 'DEPENDIENTE'
+
+        if not hogar:
+            messages.error(request, 'No tienes un hogar activo asociado para agregar un integrante.')
+            return redirect('hogar_resumen')
+
+        if not nombre_dep:
+            messages.error(request, 'Debes ingresar el nombre completo del integrante dependiente.')
+            return redirect('hogar_resumen')
+
+        puede_gestionar = MembresiaHogar.objects.filter(
+            usuario=request.user,
+            hogar=hogar,
+            rol__in=['ADMIN', 'APOYO'],
+        ).exists()
+        if not puede_gestionar:
+            messages.error(request, 'No tienes permisos suficientes en este hogar para crear fichas.')
+            return redirect('hogar_resumen')
+
+        nuevo_perfil = PerfilSalud.objects.create(
+            hogar=hogar,
+            usuario=None,
+            nombre_completo=nombre_dep,
+            nivel_autonomia=nivel_final,
+            condiciones_medicas=condiciones,
+            alergias=alergias,
+            contacto_emergencia_nombre=contacto_nombre,
+            contacto_emergencia_telefono=contacto_tel,
+        )
+        request.session['perfil_activo_id'] = str(nuevo_perfil.pk)
+        messages.success(request, f'Ficha de "{nombre_dep}" creada y asociada al hogar.')
+        return redirect('hogar_resumen')
+
     if hogar:
-        perfiles_hogar = PerfilSalud.objects.filter(hogar=hogar)
+        perfiles_hogar = PerfilSalud.objects.filter(hogar=hogar).order_by('nombre_completo')
     else:
         perfiles_hogar = perfiles
 
