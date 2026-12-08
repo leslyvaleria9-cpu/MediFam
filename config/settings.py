@@ -83,17 +83,12 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
-
+import dj_database_url
 # Database (PostgreSQL con respaldo seguro si falta alguna variable en .env)
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME') or 'medifam_db',
-        'USER': os.getenv('DB_USER') or 'postgres',
-        'PASSWORD': os.getenv('DB_PASSWORD') or 'Melipeuco+30',
-        'HOST': os.getenv('DB_HOST') or 'localhost',
-        'PORT': os.getenv('DB_PORT') or '5432',
-    }
+    'default': dj_database_url.config(
+        default=os.getenv('DATABASE_URL')
+    )
 }
 
 # Password validation
